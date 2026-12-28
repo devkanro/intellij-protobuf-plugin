@@ -2,7 +2,7 @@ package io.kanro.idea.plugin.protobuf.lang.folding
 
 import com.intellij.codeInsight.folding.CodeFoldingSettings
 import com.intellij.lang.ASTNode
-import com.intellij.lang.folding.FoldingBuilderEx
+import com.intellij.lang.folding.CustomFoldingBuilder
 import com.intellij.lang.folding.FoldingDescriptor
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.FoldingGroup
@@ -17,27 +17,28 @@ import io.kanro.idea.plugin.protobuf.lang.psi.proto.ProtobufImportStatement
 import io.kanro.idea.plugin.protobuf.lang.psi.walkChildren
 import java.util.Stack
 
-class ProtobufFoldingBuilder : FoldingBuilderEx(), DumbAware {
-    override fun buildFoldRegions(
+class ProtobufFoldingBuilder : CustomFoldingBuilder(), DumbAware {
+    override fun buildLanguageFoldRegions(
+        descriptors: MutableList<FoldingDescriptor>,
         root: PsiElement,
         document: Document,
         quick: Boolean,
-    ): Array<FoldingDescriptor> {
-        val result = mutableListOf<FoldingDescriptor>()
-        val file = (root.containingFile as? ProtobufFile) ?: return arrayOf()
-        result += buildFoldingDescriptorForFile(file)
+    ) {
+        val file = (root.containingFile as? ProtobufFile) ?: return
+        descriptors += buildFoldingDescriptorForFile(file)
 
-        root.walkChildren<FoldingElement> {
-            it.folding()?.let { result += it }
+        root.walkChildren<FoldingElement> { element ->
+            if (!isCustomRegionElement(element)) {
+                element.folding()?.let { descriptors += it }
+            }
         }
-        return result.toTypedArray()
     }
 
-    override fun getPlaceholderText(node: ASTNode): String {
+    override fun getLanguagePlaceholderText(node: ASTNode, range: TextRange): String {
         return "..."
     }
 
-    override fun isCollapsedByDefault(node: ASTNode): Boolean {
+    override fun isRegionCollapsedByDefault(node: ASTNode): Boolean {
         return false
     }
 
